@@ -3754,7 +3754,7 @@ void service_keypad(){
           case 22222222:
           case 222222222:
             Keyboard.write(32); // space
-            no_space = 1;
+            cw_keyboard_no_space = 1;
             break;
           case 1212:  // prosign AA
             Keyboard.write(KEY_RETURN);
