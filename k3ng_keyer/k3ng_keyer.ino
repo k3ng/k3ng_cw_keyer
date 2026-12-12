@@ -3833,9 +3833,8 @@ void service_keypad(){
           #endif //OPTION_CW_KEYBOARD_ITALIAN
 
           default:
-            cw_keyboard_character_to_send = convert_cw_number_to_ascii(decode_character);
-            if ((cw_keyboard_character_to_send > 64) && (cw_keyboard_character_to_send < 91)) {cw_keyboard_character_to_send = cw_keyboard_character_to_send + 32;}
-            if (cw_keyboard_character_to_send=='*'){
+            cw_keyboard_character_to_send = convert_cw_char_to_keyboard(decode_character);
+            if (cw_keyboard_character_to_send==unknown_cw_character){
               cw_keyboard_no_space = 1;
               #ifdef OPTION_UNKNOWN_CHARACTER_ERROR_TONE
                 boop();
@@ -14602,10 +14601,8 @@ void service_paddle_echo()
       #endif //OPTION_CW_KEYBOARD_GERMAN // #end DL1HTB added german keyboard mapping
 
       default:
-        character_to_send = convert_cw_number_to_ascii(paddle_echo_buffer);
-        // if ((character_to_send > 64) && (character_to_send < 91)) {character_to_send = character_to_send + 32;}
-        if ((cw_keyboard_capslock_on == 0) && (character_to_send > 64) && (character_to_send < 91)) {character_to_send = character_to_send + 32;}
-        if (character_to_send=='*'){
+        character_to_send = convert_cw_char_to_keyboard(paddle_echo_buffer);
+        if (character_to_send==unknown_cw_character){
           no_space = 1;
           #ifdef OPTION_UNKNOWN_CHARACTER_ERROR_TONE
             boop();
@@ -17186,6 +17183,80 @@ int convert_cw_number_to_ascii (long number_in) {
 }
 
 //---------------------------------------------------------------------
+
+#if defined(FEATURE_CW_COMPUTER_KEYBOARD)
+  int convert_cw_char_to_keyboard (long number_in) {
+
+    // number_in:  1 = dit, 2 = dah
+
+    switch (number_in) {
+      case 12: return 97; break;         // A
+      case 2111: return 98; break;
+      case 2121: return 99; break;
+      case 211: return 100; break;
+      case 1: return 101; break;
+      case 1121: return 102; break;
+      case 221: return 103; break;
+      case 1111: return 104; break;
+      case 11: return 105; break;
+      case 1222: return 106; break;
+      case 212: return 107; break;
+      case 1211: return 108; break;
+      case 22: return 109; break;
+      case 21: return 110; break;
+      case 222: return 111; break;
+      case 1221: return 112; break;
+      case 2212: return 113; break;
+      case 121: return 114; break;
+      case 111: return 115; break;
+      case 2: return 116; break;
+      case 112: return 117; break;
+      case 1112: return 118; break;
+      case 122: return 119; break;
+      case 2112: return 120; break;
+      case 2122: return 121; break;
+      case 2211: return 122; break;     // Z
+
+      case 22222: return 48; break;    // 0
+      case 12222: return 49; break;
+      case 11222: return 50; break;
+      case 11122: return 51; break;
+      case 11112: return 52; break;
+      case 11111: return 53; break;
+      case 21111: return 54; break;
+      case 22111: return 55; break;
+      case 22211: return 56; break;
+      case 22221: return 57; break;
+
+      case 112211: return '?'; break;  // ?
+      case 21121: return 47; break;    // /
+      case 221122: return ','; break;
+      case 121212: return '.'; break;
+      case 122121: return '@'; break;
+      case 222222: return 92; break;  // special hack; six dahs = \ (backslash)
+      case 21112: return '='; break;  // BT
+      case 211112: return '-'; break;
+      case 12121: return '+'; break;
+      case 212122: return 33; break; // ! //sp5iou
+      case 1112112: return 36; break; // $ //sp5iou
+      case 12111: return 38; break; // & // sp5iou
+      case 122221: return 39; break; // ' // sp5iou
+      case 121121: return 34; break; // " // sp5iou
+      case 112212: return 95; break; // _ // sp5iou
+      case 212121: return 59; break; // ; // sp5iou
+      case 222111: return 58; break; // : // sp5iou
+      case 21221: return 40; break; // ( //sp5iou
+      case 212212: return 41; break; // ) // sp5iou
+
+      default:
+        return unknown_cw_character;
+        break;
+    }
+  }
+#endif //defined(FEATURE_CW_COMPUTER_KEYBOARD)
+
+//---------------------------------------------------------------------
+
 #ifdef DEBUG_MEMORYCHECK
 void memorycheck() {
   void* HP = malloc(4);
