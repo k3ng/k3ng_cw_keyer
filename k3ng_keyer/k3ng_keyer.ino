@@ -1896,6 +1896,18 @@ Recent Update History
         bytes smaller (no integer division routine). Compile-verified (Uno, Mega, Mega+Farnsworth+CLI,
         Leonardo+CW keyboard) - timing not yet measured on hardware.
 
+    2026.12.13.1825
+      Fixed holding the command button at power-up no longer switching the primary serial port mode (CLI
+        vs Winkey) (GitHub #171, reported and diagnosed by Kenton KZ4AP). initialize_serial_ports() reads
+        button 0 with analogbuttonread(0), but since the ESP32 support (#162) setup() called it BEFORE
+        initialize_analog_button_array(), so button_array had no buttons yet and the read always returned
+        "not pressed". #162 had moved the button array init later to avoid its DEBUG_BUTTONS print going
+        through debug_serial_port while that pointer was still null. Moved initialize_analog_button_array()
+        up to right after initialize_pins() - ahead of BOTH initialize_serial_ports() call sites, so the
+        DEBUG_EEPROM_READ_SETTINGS early-serial-init path is covered too (nothing in between reads buttons)
+        - and kept #162's fix by only printing that DEBUG_BUTTONS line if debug_serial_port is set.
+        Compile-verified - not yet hardware-tested.
+
   qwerty
 
   Documentation: https://github.com/k3ng/k3ng_cw_keyer/wiki
@@ -1926,7 +1938,7 @@ If you offer a hardware kit using this software, show your appreciation by sendi
 */
 
 
-#define CODE_VERSION "2026.12.13.1821"
+#define CODE_VERSION "2026.12.13.1825"
 
 #define eeprom_magic_number 52               // you can change this number to have the unit re-initialize EEPROM
 
@@ -2970,6 +2982,7 @@ void setup()
   #endif
 
   initialize_pins();
+  initialize_analog_button_array();  // must come before initialize_serial_ports(), which reads button 0 to pick the primary port mode (GitHub #171)
   // initialize_serial_ports();        // Goody - this is available for testing startup issues
   // initialize_debug_startup();       // Goody - this is available for testing startup issues
   initialize_keyer_state();
@@ -2987,7 +3000,6 @@ void setup()
   #if !defined(DEBUG_EEPROM_READ_SETTINGS)
     initialize_serial_ports();
   #endif
-  initialize_analog_button_array();
   initialize_ps2_keyboard();
   initialize_usb();
   initialize_cw_keyboard();
@@ -9877,7 +9889,7 @@ void initialize_analog_button_array() {
 #ifdef FEATURE_BUTTONS
 
   #if defined(DEBUG_BUTTONS) && defined(FEATURE_SERIAL)
-      debug_serial_port->print("initialize_analog_button_array: ");
+      if (debug_serial_port) {debug_serial_port->print("initialize_analog_button_array: ");}  // null until initialize_serial_ports(), which now runs after this
   #endif
 
   #if defined(FEATURE_DL2SBA_BANKSWITCH)
