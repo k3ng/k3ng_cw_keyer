@@ -1839,6 +1839,16 @@ Recent Update History
         config, FEATURE_WEB_SERVER alone (previously failed), and FEATURE_WEB_SERVER + FEATURE_INTERNET_LINK
         (byte-for-byte identical size to before the fix) - not hardware-tested.
 
+    2026.12.13.1806
+      Fixed a compile failure with FEATURE_STRAIGHT_KEY + FEATURE_CW_COMPUTER_KEYBOARD both enabled
+        (GitHub PR #166, contributed by Kenton KZ4AP). service_straight_key()'s CW computer keyboard
+        decoder set no_space in its "six or more dahs = space" case, but no_space only exists as a static
+        local in service_paddle_echo() - the straight key decoder's own flag is cw_keyboard_no_space, which
+        every other case in the same switch already used. Changed to cw_keyboard_no_space = 1, which
+        suppresses the decoder's gap-timer space right after the explicit space, matching the paddle
+        decoder's behavior. Compile-verified (arduino:avr:leonardo, both features enabled - fails before,
+        builds after) - not hardware-tested.
+
   qwerty
 
   Documentation: https://github.com/k3ng/k3ng_cw_keyer/wiki
@@ -1869,7 +1879,7 @@ If you offer a hardware kit using this software, show your appreciation by sendi
 */
 
 
-#define CODE_VERSION "2026.12.13.1801"
+#define CODE_VERSION "2026.12.13.1806"
 
 #define eeprom_magic_number 52               // you can change this number to have the unit re-initialize EEPROM
 
