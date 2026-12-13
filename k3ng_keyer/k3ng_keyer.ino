@@ -1828,6 +1828,17 @@ Recent Update History
         FEATURE_DEAD_OP_WATCHDOG explicitly enabled to confirm the changed code path is actually
         exercised).
 
+    2026.12.13.1801
+      Fixed a compile failure when FEATURE_WEB_SERVER (or FEATURE_ETHERNET) is enabled without
+        FEATURE_INTERNET_LINK. initialize_ethernet_variables() initialized the configuration.link_send_ip/
+        link_send_enabled/link_send_udp_port members under FEATURE_ETHERNET alone, but those config_t
+        members are only declared when FEATURE_INTERNET_LINK is defined, so a web-server-only build failed
+        with "'struct config_t' has no member named 'link_send_ip'". Wrapped just that loop in
+        #if defined(FEATURE_INTERNET_LINK); the link_receive_* lines were left as-is since those members
+        exist under FEATURE_ETHERNET. No EEPROM layout change. Compile-verified (arduino:avr:mega): default
+        config, FEATURE_WEB_SERVER alone (previously failed), and FEATURE_WEB_SERVER + FEATURE_INTERNET_LINK
+        (byte-for-byte identical size to before the fix) - not hardware-tested.
+
   qwerty
 
   Documentation: https://github.com/k3ng/k3ng_cw_keyer/wiki
@@ -1858,7 +1869,7 @@ If you offer a hardware kit using this software, show your appreciation by sendi
 */
 
 
-#define CODE_VERSION "2026.10.23.1832"
+#define CODE_VERSION "2026.12.13.1801"
 
 #define eeprom_magic_number 52               // you can change this number to have the unit re-initialize EEPROM
 
@@ -20930,11 +20941,13 @@ void initialize_ethernet_variables(){
       configuration.ip[x] = default_ip[x];
       configuration.gateway[x] = default_gateway[x];
       configuration.subnet[x] = default_subnet[x];
-      for (int y = 0;y < FEATURE_INTERNET_LINK_MAX_LINKS;y++){
-        configuration.link_send_ip[x][y] = 0;
-        configuration.link_send_enabled[y] = 0;
-        configuration.link_send_udp_port[y] = FEATURE_INTERNET_LINK_DEFAULT_RCV_UDP_PORT;
-      }
+      #if defined(FEATURE_INTERNET_LINK)  // link_send_* config members only exist with FEATURE_INTERNET_LINK
+        for (int y = 0;y < FEATURE_INTERNET_LINK_MAX_LINKS;y++){
+          configuration.link_send_ip[x][y] = 0;
+          configuration.link_send_enabled[y] = 0;
+          configuration.link_send_udp_port[y] = FEATURE_INTERNET_LINK_DEFAULT_RCV_UDP_PORT;
+        }
+      #endif //FEATURE_INTERNET_LINK
     }
     configuration.link_receive_udp_port = FEATURE_INTERNET_LINK_DEFAULT_RCV_UDP_PORT;
     configuration.link_receive_enabled = 0;
