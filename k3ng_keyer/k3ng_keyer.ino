@@ -2104,6 +2104,22 @@ Recent Update History
         port. Same change as master 2026.12.13.1816. Compile-verified (arduino:avr:mega) - not
         hardware-tested here.
 
+    2026.12.13.1822-NG
+      Fixed element length rounding that made sending slightly fast (GitHub PR #170, contributed by Kenton
+        KZ4AP). The dit length was computed as 1200/speed_wpm_in with integer division, truncating it to a
+        whole millisecond before the microsecond timing used it - so every speed that doesn't divide 1200
+        evenly ran fast (e.g. 55 WPM used a 21 ms dit, i.e. 57.1 WPM; 110 WPM ran 8.3% fast). Now
+        1200.0/speed_wpm_in. On this branch it's changed in FOUR places, not two: loop_element_lengths()
+        (FEATURE_FARNSWORTH and non-Farnsworth branches, still used by the blocking paths) AND
+        cw_element_length_ticks() (both branches), the non-blocking scheduler's mirror of the same
+        calculation - both must stay identical or manual and automatic/blocking keying would run at
+        slightly different speeds. Also added a speed_wpm_in < 1 guard to all four (loop_element_lengths()
+        returns without waiting, cw_element_length_ticks() returns 0 ticks): integer 1200/0 on AVR
+        happened to yield -1, but 1200.0/0 is inf and converting it to long is undefined. The Farnsworth
+        speed_wpm_in == 0 extra-intercharacter-time case is handled before this and is unaffected. Same
+        change as master 2026.12.13.1821. Compile-verified (arduino:avr) - timing not yet measured on
+        hardware.
+
   qwerty
 
   Documentation: https://github.com/k3ng/k3ng_cw_keyer/wiki
@@ -2134,7 +2150,7 @@ If you offer a hardware kit using this software, show your appreciation by sendi
 */
 
 
-#define CODE_VERSION "2026.12.13.1817-NG"
+#define CODE_VERSION "2026.12.13.1822-NG"
 
 #define eeprom_magic_number 60               // you can change this number to have the unit re-initialize EEPROM
 
@@ -8336,7 +8352,8 @@ void loop_element_lengths(float lengths, float additional_time_ms, int speed_wpm
         element_length = additional_time_ms;
       } else {
         if (speed_mode == SPEED_NORMAL) {
-          element_length = 1200/speed_wpm_in;
+          if (speed_wpm_in < 1) {return;}  // 1200.0/0 would be inf (wpm should never be 0, but don't hang if it is)
+          element_length = 1200.0/speed_wpm_in;
         } else {
           element_length = qrss_dit_length * 1000;
         }
@@ -8344,7 +8361,8 @@ void loop_element_lengths(float lengths, float additional_time_ms, int speed_wpm
 
     #else //FEATURE_FARNSWORTH
       if (speed_mode == SPEED_NORMAL) {
-        element_length = 1200/speed_wpm_in;
+        if (speed_wpm_in < 1) {return;}  // 1200.0/0 would be inf (wpm should never be 0, but don't hang if it is)
+        element_length = 1200.0/speed_wpm_in;
       } else {
         element_length = qrss_dit_length * 1000;
       }
@@ -8562,14 +8580,16 @@ unsigned long cw_element_length_ticks(float lengths, float additional_time_ms, i
       element_length = additional_time_ms;
     } else {
       if (speed_mode == SPEED_NORMAL) {
-        element_length = 1200/speed_wpm_in;
+        if (speed_wpm_in < 1) {return 0;}  // 1200.0/0 would be inf (wpm should never be 0, but don't hang if it is)
+        element_length = 1200.0/speed_wpm_in;
       } else {
         element_length = qrss_dit_length * 1000;
       }
     }
   #else //FEATURE_FARNSWORTH
     if (speed_mode == SPEED_NORMAL) {
-      element_length = 1200/speed_wpm_in;
+      if (speed_wpm_in < 1) {return 0;}  // 1200.0/0 would be inf (wpm should never be 0, but don't hang if it is)
+      element_length = 1200.0/speed_wpm_in;
     } else {
       element_length = qrss_dit_length * 1000;
     }
