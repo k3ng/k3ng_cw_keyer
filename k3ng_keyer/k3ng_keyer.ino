@@ -1866,6 +1866,20 @@ Recent Update History
         Compile-verified (arduino:avr:leonardo: default, keyboard alone, +straight key/prosign/error
         tone/caps beep, +German, +Italian, +non-English/PS2 LCD) - not hardware-tested here.
 
+    2026.12.13.1816
+      Added FEATURE_CW_COMPUTER_KEYBOARD_CH9329 (GitHub PR #168, contributed by Kenton KZ4AP): CW computer
+        keyboard through an external CH9329 UART-to-USB keyboard chip, for boards without native USB HID
+        such as the Mega. Enabling it also enables FEATURE_CW_COMPUTER_KEYBOARD (keyer_dependencies.h), so
+        all the existing paddle/straight key keyboard decoding is reused unchanged: CH9329_Keyboard.h is
+        included instead of Keyboard.h and its object is aliased as Keyboard. initialize_cw_keyboard()
+        opens KBD_SERIAL_PORT (default &Serial3) at KBD_SERIAL_PORT_BAUD (default 9600, the CH9329 factory
+        default) - both set in every keyer_settings*.h file - and hands it to the library. Requires the
+        CH9329_Keyboard library by shigobu (Library Manager, or https://github.com/shigobu/CH9329_Keyboard).
+        Boards without a Serial3 (Uno, Nano, etc.) must change KBD_SERIAL_PORT to a free hardware serial
+        port. Compile-verified (arduino:avr:mega: feature alone, +prosign/German, +Italian, +straight key/
+        CLI/WinKey/caps beep; feature off unchanged in size) - not hardware-tested here, in use on the
+        contributor's Mega-based keyer.
+
   qwerty
 
   Documentation: https://github.com/k3ng/k3ng_cw_keyer/wiki
@@ -1896,7 +1910,7 @@ If you offer a hardware kit using this software, show your appreciation by sendi
 */
 
 
-#define CODE_VERSION "2026.12.13.1812"
+#define CODE_VERSION "2026.12.13.1816"
 
 #define eeprom_magic_number 52               // you can change this number to have the unit re-initialize EEPROM
 
