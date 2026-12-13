@@ -1849,6 +1849,23 @@ Recent Update History
         decoder's behavior. Compile-verified (arduino:avr:leonardo, both features enabled - fails before,
         builds after) - not hardware-tested.
 
+    2026.12.13.1812
+      FEATURE_CW_COMPUTER_KEYBOARD: fixed inverted Caps Lock and stray keys from prosigns (GitHub PR #167,
+        contributed by Kenton KZ4AP). Both keyboard decoders (service_paddle_echo() and
+        service_straight_key()) used the shared convert_cw_number_to_ascii(), whose prosign codes
+        (PROSIGN_AA..PROSIGN_OS, 178-190 with OPTION_PROSIGN_SUPPORT) and OPTION_NON_ENGLISH_EXTENSIONS
+        characters are >= 136, which Keyboard.write() treats as raw HID key codes - e.g. AS typed Tab, KN
+        typed [, SK typed \, BK typed space, colon (decoded as OS) typed a comma, A-ring pressed F4. The
+        paddle path also sent upper-case letters (Shift+letter) while cw_keyboard_capslock_on was set
+        (only changed with OPTION_CW_KEYBOARD_CAPSLOCK_BEEP), which the host's own Caps Lock then inverted
+        back to lower case. Added convert_cw_char_to_keyboard(), used only by the two keyboard decoders: it
+        returns lower-case letters (the host's Caps Lock sets the case), plain ASCII punctuation
+        (! $ & ' " _ ; : ( ) now always mapped), and unknown_cw_character for anything else, so nothing
+        stray is typed. Side effect: the unknown-character boop no longer fires twice. German/Italian
+        mappings and convert_cw_number_to_ascii() (display, CLI, memories, Winkey) are unchanged.
+        Compile-verified (arduino:avr:leonardo: default, keyboard alone, +straight key/prosign/error
+        tone/caps beep, +German, +Italian, +non-English/PS2 LCD) - not hardware-tested here.
+
   qwerty
 
   Documentation: https://github.com/k3ng/k3ng_cw_keyer/wiki
@@ -1879,7 +1896,7 @@ If you offer a hardware kit using this software, show your appreciation by sendi
 */
 
 
-#define CODE_VERSION "2026.12.13.1806"
+#define CODE_VERSION "2026.12.13.1812"
 
 #define eeprom_magic_number 52               // you can change this number to have the unit re-initialize EEPROM
 
