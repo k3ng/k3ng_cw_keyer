@@ -1880,6 +1880,22 @@ Recent Update History
         CLI/WinKey/caps beep; feature off unchanged in size) - not hardware-tested here, in use on the
         contributor's Mega-based keyer.
 
+    2026.12.13.1821
+      Fixed element length rounding that made sending slightly fast (GitHub PR #170, contributed by Kenton
+        KZ4AP). loop_element_lengths() computed the dit length as 1200/speed_wpm_in with integer division,
+        truncating it to a whole millisecond before the microsecond wait loop used it - so every speed that
+        doesn't divide 1200 evenly ran fast (e.g. 55 WPM used a 21 ms dit, i.e. 57.1 WPM; 110 WPM ran 8.3%
+        fast). Now 1200.0/speed_wpm_in, in both the FEATURE_FARNSWORTH and non-Farnsworth branches. Speeds
+        that divide 1200 evenly (15, 20, 24, 25, 30, 40...) are unchanged; element/space ratios were and are
+        exact. Other 1200/wpm expressions (PTT hang time, decoder, LCD dit-length display, paddle
+        interruption quiet time) are thresholds rather than keying and were left alone. Also added a
+        speed_wpm_in < 1 guard (returns without waiting): integer 1200/0 on AVR happened to yield -1 and
+        bail out, but 1200.0/0 is inf, and converting that to long is undefined - so a configuration.wpm of
+        0 (which should never happen) could otherwise hang in the wait loop. The FEATURE_FARNSWORTH
+        speed_wpm_in == 0 extra-intercharacter-time case is handled before this and is unaffected. ~20-40
+        bytes smaller (no integer division routine). Compile-verified (Uno, Mega, Mega+Farnsworth+CLI,
+        Leonardo+CW keyboard) - timing not yet measured on hardware.
+
   qwerty
 
   Documentation: https://github.com/k3ng/k3ng_cw_keyer/wiki
@@ -1910,7 +1926,7 @@ If you offer a hardware kit using this software, show your appreciation by sendi
 */
 
 
-#define CODE_VERSION "2026.12.13.1816"
+#define CODE_VERSION "2026.12.13.1821"
 
 #define eeprom_magic_number 52               // you can change this number to have the unit re-initialize EEPROM
 
@@ -7842,6 +7858,7 @@ void loop_element_lengths(float lengths, float additional_time_ms, int speed_wpm
         element_length = additional_time_ms;
       } else {
         if (speed_mode == SPEED_NORMAL) {
+          if (speed_wpm_in < 1) {return;}  // 1200.0/0 would be inf (wpm should never be 0, but don't hang if it is)
           element_length = 1200.0/speed_wpm_in;
         } else {
           element_length = qrss_dit_length * 1000;
@@ -7850,6 +7867,7 @@ void loop_element_lengths(float lengths, float additional_time_ms, int speed_wpm
 
     #else //FEATURE_FARNSWORTH
       if (speed_mode == SPEED_NORMAL) {
+        if (speed_wpm_in < 1) {return;}  // 1200.0/0 would be inf (wpm should never be 0, but don't hang if it is)
         element_length = 1200.0/speed_wpm_in;
       } else {
         element_length = qrss_dit_length * 1000;
