@@ -137,4 +137,5 @@
   #define PRIMARY_SERIAL_CLS HardwareSerial
   #define SECONDARY_SERIAL_CLS HardwareSerial 
 #endif
+#define KBD_SERIAL_CLS HardwareSerial  // type of KBD_SERIAL_PORT (FEATURE_CW_COMPUTER_KEYBOARD_CH9329)
   

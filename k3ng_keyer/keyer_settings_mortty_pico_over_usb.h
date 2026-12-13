@@ -166,6 +166,11 @@
   #define SECONDARY_SERIAL_PORT_BAUD 115200
 #endif
 
+#ifdef FEATURE_CW_COMPUTER_KEYBOARD_CH9329
+  #define KBD_SERIAL_PORT &Serial3      // hardware serial port wired to the CH9329.  Mega: Serial1, Serial2 or Serial3; other boards: any free hardware serial port (Uno/Nano have none to spare)
+  #define KBD_SERIAL_PORT_BAUD 9600     // CH9329 factory default
+#endif
+
 
 #define CW_DECODER_SCREEN_COLUMNS 120        // word wrap at this many columns
 #define CW_DECODER_SPACE_PRINT_THRESH 4.5   // print space if no tone for this many element lengths
