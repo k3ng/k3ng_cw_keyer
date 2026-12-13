@@ -2130,6 +2130,21 @@ Recent Update History
         path too), and kept #162's fix by only printing the DEBUG_BUTTONS line if debug_serial_port is set.
         Same change as master 2026.12.13.1825. Compile-verified - not yet hardware-tested.
 
+    2026.12.13.1836-NG
+      FEATURE_CW_COMPUTER_KEYBOARD: fixed E/I/S/H/5 being dropped after a paddle backspace (GitHub PR #172,
+        contributed by Kenton KZ4AP). Six dits types a backspace and sets backspace_flag in
+        service_paddle_echo(), so leftover dits (1-5) at the end of a repeating backspace run aren't typed
+        as E/I/S/H/5 - but the flag was only cleared by the next ordinary character, so a run ending at
+        exactly six (or twelve...) dits silently discarded the operator's next E/I/S/H/5. The flag is now
+        cleared once the echo buffer has been empty for more than two element lengths since the backspace
+        AND nothing is being sent (being_sent == SENDING_NOTHING). The being_sent condition matters on this
+        branch: cw_end_of_manual_element() appends each element to paddle_echo_buffer only after its
+        mark+space, while service_paddle_echo() keeps running every loop() tick - so mid-run the buffer is
+        empty for exactly the two element lengths the timeout uses, and without it the flag could clear
+        just before the next dit lands, letting leftover dits type as E/I/S again. being_sent is set from
+        cw_finish_key_down() through cw_end_of_manual_element(), covering that whole window. Same change as
+        master 2026.12.13.1834. Compile-verified - not yet hardware-tested on this branch.
+
   qwerty
 
   Documentation: https://github.com/k3ng/k3ng_cw_keyer/wiki
@@ -2160,7 +2175,7 @@ If you offer a hardware kit using this software, show your appreciation by sendi
 */
 
 
-#define CODE_VERSION "2026.12.13.1826-NG"
+#define CODE_VERSION "2026.12.13.1836-NG"
 
 #define eeprom_magic_number 60               // you can change this number to have the unit re-initialize EEPROM
 
@@ -16118,7 +16133,14 @@ void service_paddle_echo()
 
   #if defined(FEATURE_CW_COMPUTER_KEYBOARD)
     static byte backspace_flag = 0;
-    if (paddle_echo_buffer == 111111) {paddle_echo_buffer_decode_time = 0; backspace_flag = 1;}  //this is a special hack to make repeating backspace work
+    static unsigned long repeat_hack_time = 0;
+    if (paddle_echo_buffer == 111111) {paddle_echo_buffer_decode_time = 0; backspace_flag = 1; repeat_hack_time = millis();}  //this is a special hack to make repeating backspace work
+    // backspace_flag discards the leftover dits at the end of a repeating backspace run.  Once the paddles have been
+    // idle for two element lengths with nothing in the buffer, the run is over: clear it so the next character
+    // (E, I, S, H or 5) isn't discarded too.  (During a run, the next element is sent immediately, so the buffer
+    // is never seen empty for that long.)  being_sent check: with non-blocking keying the element is appended only after
+    // its mark+space (exactly two element lengths), so don't end the run while an element is still being sent.
+    if ((backspace_flag) && (paddle_echo_buffer == 0) && (being_sent == SENDING_NOTHING) && ((millis() - repeat_hack_time) > (2400/configuration.wpm))) {backspace_flag = 0;}
   #endif //defined(FEATURE_CW_COMPUTER_KEYBOARD)
 
   #ifdef FEATURE_SD_CARD_SUPPORT
