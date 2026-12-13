@@ -14530,7 +14530,13 @@ void service_paddle_echo()
 
   #if defined(FEATURE_CW_COMPUTER_KEYBOARD)
     static byte backspace_flag = 0;
-    if (paddle_echo_buffer == 111111) {paddle_echo_buffer_decode_time = 0; backspace_flag = 1;}  //this is a special hack to make repeating backspace work
+    static unsigned long repeat_hack_time = 0;
+    if (paddle_echo_buffer == 111111) {paddle_echo_buffer_decode_time = 0; backspace_flag = 1; repeat_hack_time = millis();}  //this is a special hack to make repeating backspace work
+    // backspace_flag discards the leftover dits at the end of a repeating backspace run.  Once the paddles have been
+    // idle for two element lengths with nothing in the buffer, the run is over: clear it so the next character
+    // (E, I, S, H or 5) isn't discarded too.  (During a run, the next element is sent immediately, so the buffer
+    // is never seen empty for that long.)
+    if ((backspace_flag) && (paddle_echo_buffer == 0) && ((millis() - repeat_hack_time) > (2400/configuration.wpm))) {backspace_flag = 0;}
   #endif //defined(FEATURE_CW_COMPUTER_KEYBOARD)
 
   #ifdef FEATURE_SD_CARD_SUPPORT
