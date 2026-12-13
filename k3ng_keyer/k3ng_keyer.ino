@@ -2191,8 +2191,13 @@ If you offer a hardware kit using this software, show your appreciation by sendi
 #endif
 
 #if defined(FEATURE_CW_COMPUTER_KEYBOARD)
-  #include <Keyboard.h>  // Have a problem with Keyboard.h not found?  See https://github.com/k3ng/k3ng_cw_keyer/issues/35
+  #if defined(FEATURE_CW_COMPUTER_KEYBOARD_CH9329)
+    #include <CH9329_Keyboard.h>
+    auto& Keyboard = CH9329_Keyboard;
+  #else
+    #include <Keyboard.h>  // Have a problem with Keyboard.h not found?  See https://github.com/k3ng/k3ng_cw_keyer/issues/35
                            // For some unknown reason this line uncommented in Arduino 1.8.1 <sometimes?> causes compilation error (sigh)
+  #endif
 #endif //defined(FEATURE_CW_COMPUTER_KEYBOARD)
 
 #if defined(FEATURE_4x4_KEYPAD)|| defined (FEATURE_3x4_KEYPAD)
@@ -2432,6 +2437,10 @@ byte pot_wpm_low_value;
 byte send_buffer_array[send_buffer_size];
 byte send_buffer_bytes = 0;
 byte send_buffer_status = SERIAL_SEND_BUFFER_NORMAL;
+
+#if defined(FEATURE_CW_COMPUTER_KEYBOARD_CH9329)
+  long kbd_serial_port_baud_rate;
+#endif
 
 #ifdef FEATURE_MEMORIES
   byte play_memory_prempt = 0;
@@ -2691,6 +2700,10 @@ PRIMARY_SERIAL_CLS * primary_serial_port;
 #endif
 
 PRIMARY_SERIAL_CLS * debug_serial_port;
+
+#if defined(FEATURE_CW_COMPUTER_KEYBOARD_CH9329)
+  KBD_SERIAL_CLS * kbd_serial_port;
+#endif
 
 #ifdef FEATURE_PTT_INTERLOCK
   byte ptt_interlock_active = 0;
@@ -3936,7 +3949,14 @@ void service_keypad(){
 void initialize_cw_keyboard(){
 
   #ifdef FEATURE_CW_COMPUTER_KEYBOARD
-    Keyboard.begin();
+    #if defined(FEATURE_CW_COMPUTER_KEYBOARD_CH9329)
+      kbd_serial_port = KBD_SERIAL_PORT;
+      kbd_serial_port_baud_rate = KBD_SERIAL_PORT_BAUD;
+      kbd_serial_port->begin(kbd_serial_port_baud_rate);
+      Keyboard.begin(*kbd_serial_port);
+    #else
+      Keyboard.begin();
+    #endif
   #endif //FEATURE_CW_COMPUTER_KEYBOARD
 
 }
