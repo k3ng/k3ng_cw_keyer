@@ -7771,7 +7771,7 @@ void loop_element_lengths(float lengths, float additional_time_ms, int speed_wpm
         element_length = additional_time_ms;
       } else {
         if (speed_mode == SPEED_NORMAL) {
-          element_length = 1200/speed_wpm_in;
+          element_length = 1200.0/speed_wpm_in;
         } else {
           element_length = qrss_dit_length * 1000;
         }
@@ -7779,7 +7779,7 @@ void loop_element_lengths(float lengths, float additional_time_ms, int speed_wpm
 
     #else //FEATURE_FARNSWORTH
       if (speed_mode == SPEED_NORMAL) {
-        element_length = 1200/speed_wpm_in;
+        element_length = 1200.0/speed_wpm_in;
       } else {
         element_length = qrss_dit_length * 1000;
       }
