@@ -103,6 +103,7 @@
 // #define OPTION_PS2_KEYBOARD_RESET // reset the PS2 keyboard upon startup with 0xFF (contributed by Bill, W9BEL)
 // #define OPTION_SAVE_MEMORY_NANOKEYER
 #define OPTION_CW_KEYBOARD_CAPSLOCK_BEEP
+// #define OPTION_CW_KEYBOARD_SIX_DAHS_SPACE  // FEATURE_CW_COMPUTER_KEYBOARD: six or more dahs on the paddles types a space (repeats while held), like six dits = backspace, and like the straight key.  Replaces six dahs = backslash.  Ignored with OPTION_CW_KEYBOARD_GERMAN
 // #define OPTION_CW_KEYBOARD_ITALIAN
 // #define OPTION_CW_KEYBOARD_GERMAN
 // #define OPTION_CW_DECODER_GOERTZEL_AUDIO_DETECTOR  // https://github.com/k3ng/k3ng_cw_keyer/wiki/385-Feature:-CW-Decoder 

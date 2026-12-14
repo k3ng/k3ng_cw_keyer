@@ -14553,6 +14553,11 @@ void service_paddle_echo()
     // is never seen empty for that long.)  being_sent check: with non-blocking keying the element is appended only after
     // its mark+space (exactly two element lengths), so don't end the run while an element is still being sent.
     if ((backspace_flag) && (paddle_echo_buffer == 0) && (being_sent == SENDING_NOTHING) && ((millis() - repeat_hack_time) > (2400/configuration.wpm))) {backspace_flag = 0;}
+    #if defined(OPTION_CW_KEYBOARD_SIX_DAHS_SPACE) && !defined(OPTION_CW_KEYBOARD_GERMAN)
+      static byte space_flag = 0;
+      if (paddle_echo_buffer == 222222) {paddle_echo_buffer_decode_time = 0; space_flag = 1; repeat_hack_time = millis();}  // same hack for repeating spaces
+      if ((space_flag) && (paddle_echo_buffer == 0) && (being_sent == SENDING_NOTHING) && ((millis() - repeat_hack_time) > (2400/configuration.wpm))) {space_flag = 0;}
+    #endif
   #endif //defined(FEATURE_CW_COMPUTER_KEYBOARD)
 
   #ifdef FEATURE_SD_CARD_SUPPORT
@@ -14572,6 +14577,15 @@ void service_paddle_echo()
         Keyboard.write(KEY_BACKSPACE); // backspace
         no_space = 1;
         break;
+      #if defined(OPTION_CW_KEYBOARD_SIX_DAHS_SPACE) && !defined(OPTION_CW_KEYBOARD_GERMAN)
+      case 222222:
+      case 2222222:
+      case 22222222:
+      case 222222222:
+        Keyboard.write(' '); // space, as in service_straight_key()
+        no_space = 1;
+        break;
+      #endif
       #ifdef OPTION_CW_KEYBOARD_GERMAN  // DL1HTB changed sign AA for return to BK
       case 2111212:  // return prosign BK
       #else
@@ -14733,9 +14747,15 @@ void service_paddle_echo()
           #endif //OPTION_UNKNOWN_CHARACTER_ERROR_TONE
         } else {
           if (!((backspace_flag) && ((paddle_echo_buffer == 1) || (paddle_echo_buffer == 11) || (paddle_echo_buffer == 111) || (paddle_echo_buffer == 1111) || (paddle_echo_buffer == 11111)))){
+            #if defined(OPTION_CW_KEYBOARD_SIX_DAHS_SPACE) && !defined(OPTION_CW_KEYBOARD_GERMAN)
+              if (!((space_flag) && ((paddle_echo_buffer == 2) || (paddle_echo_buffer == 22) || (paddle_echo_buffer == 222) || (paddle_echo_buffer == 2222) || (paddle_echo_buffer == 22222))))
+            #endif
             Keyboard.write(char(character_to_send));
           }
           backspace_flag = 0;
+          #if defined(OPTION_CW_KEYBOARD_SIX_DAHS_SPACE) && !defined(OPTION_CW_KEYBOARD_GERMAN)
+            space_flag = 0;
+          #endif
         }
         break;
     }
