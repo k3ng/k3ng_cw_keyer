@@ -1923,6 +1923,22 @@ Recent Update History
         element lengths the timeout uses. Compile-verified (Mega default, Leonardo keyboard, +prosign/
         autospace, Mega CH9329+German); the PR itself was tested on the contributor's Mega/CH9329 keyer.
 
+    2026.12.13.1901
+      Added OPTION_CW_KEYBOARD_SIX_DAHS_SPACE (GitHub PR #173, contributed by Kenton KZ4AP): with
+        FEATURE_CW_COMPUTER_KEYBOARD, six or more dahs on the paddles types a space, repeating while the dah
+        paddle is held - matching the straight key decoder, and using the same mechanism as six dits =
+        backspace: a space_flag discards leftover dahs (T/M/O/0) at the end of a run, and clears once the
+        paddles go idle (more than two element lengths with an empty echo buffer and nothing being sent) so
+        a following T/M/O/0 is still typed. Off by default (six dahs = backslash unchanged); ignored with
+        OPTION_CW_KEYBOARD_GERMAN, whose table already uses six dahs for backslash. Merged with a conflict
+        against 2026.12.13.1834's being_sent condition resolved by giving space_flag the same condition.
+        Also: starting a backspace run now clears space_flag and starting a space run clears
+        backspace_flag, so going straight from one kind of run into the other can't leave the first run's
+        leftover-element suppression active and drop a following character. Compile-verified (Leonardo:
+        keyboard with the option off - identical to before - and on, +prosign/error tone, +German - same
+        as German alone, +Italian; Mega CH9329+straight key); the PR itself was tested on the
+        contributor's Mega/CH9329 keyer.
+
   qwerty
 
   Documentation: https://github.com/k3ng/k3ng_cw_keyer/wiki
@@ -1953,7 +1969,7 @@ If you offer a hardware kit using this software, show your appreciation by sendi
 */
 
 
-#define CODE_VERSION "2026.12.13.1834"
+#define CODE_VERSION "2026.12.13.1901"
 
 #define eeprom_magic_number 52               // you can change this number to have the unit re-initialize EEPROM
 
@@ -14555,7 +14571,8 @@ void service_paddle_echo()
     if ((backspace_flag) && (paddle_echo_buffer == 0) && (being_sent == SENDING_NOTHING) && ((millis() - repeat_hack_time) > (2400/configuration.wpm))) {backspace_flag = 0;}
     #if defined(OPTION_CW_KEYBOARD_SIX_DAHS_SPACE) && !defined(OPTION_CW_KEYBOARD_GERMAN)
       static byte space_flag = 0;
-      if (paddle_echo_buffer == 222222) {paddle_echo_buffer_decode_time = 0; space_flag = 1; repeat_hack_time = millis();}  // same hack for repeating spaces
+      if (paddle_echo_buffer == 111111) {space_flag = 0;}  // a backspace run ends any space run, so its leftover-dah suppression can't outlive it
+      if (paddle_echo_buffer == 222222) {paddle_echo_buffer_decode_time = 0; space_flag = 1; backspace_flag = 0; repeat_hack_time = millis();}  // same hack for repeating spaces (and ends any backspace run)
       if ((space_flag) && (paddle_echo_buffer == 0) && (being_sent == SENDING_NOTHING) && ((millis() - repeat_hack_time) > (2400/configuration.wpm))) {space_flag = 0;}
     #endif
   #endif //defined(FEATURE_CW_COMPUTER_KEYBOARD)
