@@ -2163,6 +2163,11 @@ Recent Update History
         /KeyerSettings now validates the submitted values (wp 1-999, md a valid mode and not ULTIMATIC
         with OPTION_NO_ULTIMATIC, di/da 0-1, sm, st, qd 0-100, hz within the sidetone limits, wt 10-90,
         ws 1-255, tx 1-6) and answers "Bad data!" without saving if any is out of range or missing.
+    2026.12.14.0940-NG
+      Port of master 2026.12.14.0927: FEATURE_WEB_SERVER "Bad data!" pages (Keyer Settings, Link Settings,
+        Network Settings) now list each field that was wrong, with the allowed range and the submitted
+        value (HTML-escaped; the WiFi password is never echoed), and link back to the form instead of
+        redirecting after 2 seconds.
 
   qwerty
 
@@ -2194,7 +2199,7 @@ If you offer a hardware kit using this software, show your appreciation by sendi
 */
 
 
-#define CODE_VERSION "2026.12.14.0915-NG"
+#define CODE_VERSION "2026.12.14.0940-NG"
 
 #define eeprom_magic_number 60               // you can change this number to have the unit re-initialize EEPROM
 
