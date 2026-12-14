@@ -1938,6 +1938,16 @@ Recent Update History
         keyboard with the option off - identical to before - and on, +prosign/error tone, +German - same
         as German alone, +Italian; Mega CH9329+straight key); the PR itself was tested on the
         contributor's Mega/CH9329 keyer.
+    2026.12.14.0914
+      FEATURE_WEB_SERVER: the /KeyerSettings handler now validates the submitted values before saving them
+        (GitHub PR #165, contributed by xmgzxmgz), filling in the old "TODO ! data validation". Out-of-range
+        values (wp 1-999, md a valid mode and not ULTIMATIC with OPTION_NO_ULTIMATIC, di/da 0-1, sm, st,
+        qd 0-100, hz within sidetone_hz_limit_low/high, wt 10-90, ws 1-255, tx 1-6) are rejected with
+        "Bad data!" and nothing is saved. A request that leaves fields out is now rejected too, rather than
+        saving 0 for them (wpm=0 divided by zero; current_tx=0 indexed ptt_lead_time/ptt_tail_time out of
+        bounds). Follow-up: corrected a comment that said the form doesn't submit qd (it does).
+        Compile-verified on Mega (web server, + internet link, + OPTION_NO_ULTIMATIC); the validation code
+        was also run on a host against normal saves and bad requests. Not yet tested on hardware.
 
   qwerty
 
@@ -1969,7 +1979,7 @@ If you offer a hardware kit using this software, show your appreciation by sendi
 */
 
 
-#define CODE_VERSION "2026.12.13.1901"
+#define CODE_VERSION "2026.12.14.0914"
 
 #define eeprom_magic_number 52               // you can change this number to have the unit re-initialize EEPROM
 

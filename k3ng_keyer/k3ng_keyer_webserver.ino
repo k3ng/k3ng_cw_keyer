@@ -929,8 +929,7 @@ void web_print_page_keyer_settings_process(NETWORK_CLIENT_CLS client){
       if (parameter == "st"){ if ((value_long < SIDETONE_OFF) || (value_long > SIDETONE_PADDLE_ONLY)){ invalid_data = 1; } }
 
       // qd is the QRSS dit length in seconds; serial_qrss_mode() keeps it at
-      // 0..100. The settings form does not submit qd, so only the upper bound
-      // applies here -- a lower bound would reject every save.
+      // 0..100 (0 is accepted there too, so there is no lower bound here).
       if (parameter == "qd"){ if (value_long > 100){ invalid_data = 1; } }
 
       // Weighting; serial_set_weighting() keeps it at 10..90.
