@@ -887,63 +887,102 @@ void web_print_page_keyer_settings_process(NETWORK_CLIENT_CLS client){
     }
 
 
-    // data validation
-
-
-    // TODO !  data validation
-
+    // data validation: reject out-of-range values while they are still the raw
+    // long from the request, before anything is narrowed into the uint8_t /
+    // unsigned int staging variables.
     for (int x = 0; x < parse_get_results_index; x++){
       String parameter = parse_get_results[x].parameter;
       long value_long = parse_get_results[x].value_long;
 
       // wp is a divisor (1200 / configuration.wpm in the timing and LCD paths),
-      // so 0 must not get through. The serial path already bounds it the same
-      // way: k3ng_keyer.ino:8010  if ((wpm_set > 0) && (wpm_set < 1000))
+      // so 0 must not get through. speed_set() bounds it the same way.
       if (parameter == "wp"){
         if ((value_long < 1) || (value_long > 999)){
           invalid_data = 1;
         }
       }
 
-      // Keyer mode: keyer.h:5-10 defines STRAIGHT 1, IAMBIC_B 2, IAMBIC_A 3,
-      // BUG 4, ULTIMATIC 5, SINGLE_PADDLE 6. Anything outside that is not a mode
-      // the keyer can run in. (0 is not a valid mode.)
+      // Keyer mode: keyer.h defines STRAIGHT 1, IAMBIC_B 2, IAMBIC_A 3,
+      // BUG 4, ULTIMATIC 5, SINGLE_PADDLE 6. Anything outside that is not a
+      // mode the keyer can run in. (0 is not a valid mode.)
       if (parameter == "md"){
         if ((value_long < STRAIGHT) || (value_long > SINGLE_PADDLE)){
           invalid_data = 1;
         }
         #ifdef OPTION_NO_ULTIMATIC
-        // Builds with OPTION_NO_ULTIMATIC compile the ULTIMATIC paddle dispatch
-        // out entirely (k3ng_keyer.ino:6413-6531) and drop the radio button from
-        // the form, so accepting 5 here would leave the keyer in a mode that has
-        // no code behind it.
+        // check_paddles() compiles the ULTIMATIC dispatch out entirely, and the
+        // settings form drops the radio button in those builds, so accepting 5
+        // here would leave the keyer in a mode that has no code behind it.
         if (value_long == ULTIMATIC){
           invalid_data = 1;
         }
         #endif //OPTION_NO_ULTIMATIC
       }
 
-      // dit/dah buffer offsets are stored as uint8_t (k3ng_keyer.ino:2208-2209).
-      if (parameter == "di"){ if ((value_long < 0) || (value_long > 255)){ invalid_data = 1; } }
-      if (parameter == "da"){ if ((value_long < 0) || (value_long > 255)){ invalid_data = 1; } }
+      // di / da are the dit and dah buffer on/off flags, not offsets: the form
+      // submits 0 or 1 for them.
+      if (parameter == "di"){ if ((value_long < 0) || (value_long > 1)){ invalid_data = 1; } }
+      if (parameter == "da"){ if ((value_long < 0) || (value_long > 1)){ invalid_data = 1; } }
 
-      // Wordspace is stored as uint8_t (k3ng_keyer.ino:2203), same as di/da
-      // above, so bounding only the lower end lets ws=256 through here and wrap
-      // to 0 by the time it is narrowed into temp_wordspace -- the zero-wordspace
-      // state this check exists to prevent. Bounded at 255 rather than at the
-      // serial path's 100 (serial_change_wordspace, k3ng_keyer.ino:14913) so that
-      // an existing configuration already holding a value above 100 can still be
-      // re-saved through the form.
+      // sm / st pick from the SPEED_* and SIDETONE_* enumerations in keyer.h.
+      if (parameter == "sm"){ if ((value_long < SPEED_NORMAL) || (value_long > SPEED_QRSS)){ invalid_data = 1; } }
+      if (parameter == "st"){ if ((value_long < SIDETONE_OFF) || (value_long > SIDETONE_PADDLE_ONLY)){ invalid_data = 1; } }
+
+      // qd is the QRSS dit length in seconds; serial_qrss_mode() keeps it at
+      // 0..100. The settings form does not submit qd, so only the upper bound
+      // applies here -- a lower bound would reject every save.
+      if (parameter == "qd"){ if (value_long > 100){ invalid_data = 1; } }
+
+      // Weighting; serial_set_weighting() keeps it at 10..90.
+      if (parameter == "wt"){
+        if ((value_long < 10) || (value_long > 90)){
+          invalid_data = 1;
+        }
+      }
+
+      // Wordspace: length_wordspace is a uint8_t, so bounding only the lower end
+      // lets ws=256 through and wrap to 0 when it is narrowed into
+      // temp_wordspace -- the zero-wordspace state this check exists to prevent.
+      // 255 rather than serial_change_wordspace()'s 100, so a configuration
+      // already holding a value above 100 can still be re-saved through the form.
       if (parameter == "ws"){ if ((value_long < 1) || (value_long > 255)){ invalid_data = 1; } }
 
+      // current_tx indexes ptt_lead_time[6] / ptt_tail_time[6] at current_tx-1,
+      // so it has to stay within 1..6.
+      if (parameter == "tx"){ if ((value_long < 1) || (value_long > 6)){ invalid_data = 1; } }
+
       // Sidetone must stay within the configured limits (settings.h), the same
-      // check the serial command path applies at k3ng_keyer.ino:15093-15094.
+      // check serial_set_sidetone_freq() applies.
       if (parameter == "hz"){
         if ((value_long < sidetone_hz_limit_low) || (value_long > sidetone_hz_limit_high)){
           invalid_data = 1;
         }
       }
     }
+
+    // The per-parameter checks above only see parameters that are actually
+    // present, and every temp_* starts at 0. A request like "/KeyerSettings?x=1"
+    // skips all of them and would still be copied into configuration below:
+    // wpm=0 divides by zero in the timing paths, keyer_mode=0 is not a mode,
+    // length_wordspace=0 and hz_sidetone=0 are invalid, and current_tx=0 reads
+    // ptt_lead_time[current_tx - 1] outside the array. Validate the staged
+    // values as well, so a request that simply omits a field is rejected instead
+    // of being saved.
+    if ((temp_keyer_mode < STRAIGHT) || (temp_keyer_mode > SINGLE_PADDLE)){ invalid_data = 1; }
+    #ifdef OPTION_NO_ULTIMATIC
+      if (temp_keyer_mode == ULTIMATIC){ invalid_data = 1; }
+    #endif //OPTION_NO_ULTIMATIC
+    if (temp_dit_buffer_off > 1){ invalid_data = 1; }
+    if (temp_dah_buffer_off > 1){ invalid_data = 1; }
+    if (temp_speed_mode > SPEED_QRSS){ invalid_data = 1; }
+    if ((temp_wpm < 1) || (temp_wpm > 999)){ invalid_data = 1; }
+    if (temp_qrss_dit_length > 100){ invalid_data = 1; }
+    if (temp_sidetone_mode > SIDETONE_PADDLE_ONLY){ invalid_data = 1; }
+    if ((temp_sidetone_hz < sidetone_hz_limit_low) || (temp_sidetone_hz > sidetone_hz_limit_high)){ invalid_data = 1; }
+    if ((temp_weight < 10) || (temp_weight > 90)){ invalid_data = 1; }
+    if ((temp_wordspace < 1) || (temp_wordspace > 255)){ invalid_data = 1; }
+    if ((temp_tx < 1) || (temp_tx > 6)){ invalid_data = 1; }
+
 
 
     if (invalid_data){
