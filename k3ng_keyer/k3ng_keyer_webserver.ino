@@ -812,10 +812,92 @@ void web_print_page_keyer_settings(NETWORK_CLIENT_CLS client){
 
 #if defined(FEATURE_WEB_SERVER)
 
+// Bad data reporting for the settings pages: each failed check adds one
+// "<li>field: problem (got "value")</li>" line to a String, and
+// web_print_bad_data() shows them all under the "Bad data!" heading, so the
+// user can see what to fix instead of a bare "Bad data!".
+
+void web_add_bad_data(String &bad_data,const String &field,const String &problem,const String *got){
+
+  bad_data += F("<li>");
+  bad_data += field;
+  bad_data += F(": ");
+  bad_data += problem;
+  if (got){
+    // The value comes straight from the request, so escape it before echoing it
+    // back into the page, and keep it short.
+    bad_data += F(" (got \"");
+    for (unsigned int x = 0; (x < got->length()) && (x < 16); x++){
+      char c = got->charAt(x);
+      switch (c){
+        case '<': bad_data += F("&lt;"); break;
+        case '>': bad_data += F("&gt;"); break;
+        case '&': bad_data += F("&amp;"); break;
+        case '"': bad_data += F("&quot;"); break;
+        default: if ((c >= ' ') && (c <= '~')){bad_data += c;}
+      }
+    }
+    if (got->length() > 16){bad_data += F("...");}
+    bad_data += F("\")");
+  }
+  bad_data += F("</li>");
+
+}
+
+//-------------------------------------------------------------------------------------------------------
+
+void web_add_bad_data_range(String &bad_data,const String &field,long low,long high,const String *got){
+
+  String problem = F("must be ");
+  problem += low;
+  problem += F(" to ");
+  problem += high;
+  if (!got){problem += F(", but it is missing from the request");}
+  web_add_bad_data(bad_data,field,problem,got);
+
+}
+
+//-------------------------------------------------------------------------------------------------------
+
+void web_print_bad_data(NETWORK_CLIENT_CLS client,const String &bad_data,const char *back_page,const char *back_caption){
+
+  // No meta refresh on this page: it would take the user away before they had
+  // read the list. The browser's Back button keeps what they typed; the link
+  // below reloads the page with the current settings.
+  web_print_header(client);
+  web_print_style_sheet(client);
+  web_print_title(client);
+  web_client_println(client,F("<br>Bad data! Nothing was saved.<br>"));
+  if (bad_data.length()){
+    web_client_print(client,F("<ul>"));
+    web_client_print(client,bad_data);
+    web_client_println(client,F("</ul>"));
+  }
+  web_client_print(client,F("<br><a href=\""));
+  web_client_print(client,back_page);
+  web_client_print(client,F("\">Back to "));
+  web_client_print(client,back_caption);
+  web_client_println(client,F("</a><br>"));
+  web_print_home_link(client);
+  web_print_footer(client);
+
+}
+
+#endif //FEATURE_WEB_SERVER
+
+//-------------------------------------------------------------------------------------------------------
+
+#if defined(FEATURE_WEB_SERVER)
+
 void web_print_page_keyer_settings_process(NETWORK_CLIENT_CLS client){
 
 
   uint8_t invalid_data = 0;
+  String bad_data;           // what was wrong, for the "Bad data!" page
+  uint16_t bad_fields = 0;   // one BAD_* bit per field already reported, so a field is listed once
+
+  enum {BAD_MD = 1, BAD_DI = 2, BAD_DA = 4, BAD_SM = 8, BAD_WP = 16, BAD_QD = 32, BAD_ST = 64,
+        BAD_HZ = 128, BAD_WT = 256, BAD_WS = 512, BAD_TX = 1024};
 
   unsigned int ud = 0;
 
@@ -893,12 +975,14 @@ void web_print_page_keyer_settings_process(NETWORK_CLIENT_CLS client){
     for (int x = 0; x < parse_get_results_index; x++){
       String parameter = parse_get_results[x].parameter;
       long value_long = parse_get_results[x].value_long;
+      const String *got = &parse_get_results[x].value_string;
 
       // wp is a divisor (1200 / configuration.wpm in the timing and LCD paths),
       // so 0 must not get through. speed_set() bounds it the same way.
       if (parameter == "wp"){
         if ((value_long < 1) || (value_long > 999)){
-          invalid_data = 1;
+          invalid_data = 1; bad_fields |= BAD_WP;
+          web_add_bad_data_range(bad_data,F("WPM"),1,999,got);
         }
       }
 
@@ -907,35 +991,63 @@ void web_print_page_keyer_settings_process(NETWORK_CLIENT_CLS client){
       // mode the keyer can run in. (0 is not a valid mode.)
       if (parameter == "md"){
         if ((value_long < STRAIGHT) || (value_long > SINGLE_PADDLE)){
-          invalid_data = 1;
+          invalid_data = 1; bad_fields |= BAD_MD;
+          web_add_bad_data(bad_data,F("Keyer mode"),F("not a valid mode"),got);
         }
         #ifdef OPTION_NO_ULTIMATIC
         // check_paddles() compiles the ULTIMATIC dispatch out entirely, and the
         // settings form drops the radio button in those builds, so accepting 5
         // here would leave the keyer in a mode that has no code behind it.
         if (value_long == ULTIMATIC){
-          invalid_data = 1;
+          invalid_data = 1; bad_fields |= BAD_MD;
+          web_add_bad_data(bad_data,F("Keyer mode"),F("Ultimatic is not available in this build (OPTION_NO_ULTIMATIC)"),got);
         }
         #endif //OPTION_NO_ULTIMATIC
       }
 
       // di / da are the dit and dah buffer on/off flags, not offsets: the form
       // submits 0 or 1 for them.
-      if (parameter == "di"){ if ((value_long < 0) || (value_long > 1)){ invalid_data = 1; } }
-      if (parameter == "da"){ if ((value_long < 0) || (value_long > 1)){ invalid_data = 1; } }
+      if (parameter == "di"){
+        if ((value_long < 0) || (value_long > 1)){
+          invalid_data = 1; bad_fields |= BAD_DI;
+          web_add_bad_data(bad_data,F("Dit Buffer"),F("must be On or Off (0 or 1)"),got);
+        }
+      }
+      if (parameter == "da"){
+        if ((value_long < 0) || (value_long > 1)){
+          invalid_data = 1; bad_fields |= BAD_DA;
+          web_add_bad_data(bad_data,F("Dah Buffer"),F("must be On or Off (0 or 1)"),got);
+        }
+      }
 
       // sm / st pick from the SPEED_* and SIDETONE_* enumerations in keyer.h.
-      if (parameter == "sm"){ if ((value_long < SPEED_NORMAL) || (value_long > SPEED_QRSS)){ invalid_data = 1; } }
-      if (parameter == "st"){ if ((value_long < SIDETONE_OFF) || (value_long > SIDETONE_PADDLE_ONLY)){ invalid_data = 1; } }
+      if (parameter == "sm"){
+        if ((value_long < SPEED_NORMAL) || (value_long > SPEED_QRSS)){
+          invalid_data = 1; bad_fields |= BAD_SM;
+          web_add_bad_data(bad_data,F("Speed mode"),F("must be Normal or QRSS"),got);
+        }
+      }
+      if (parameter == "st"){
+        if ((value_long < SIDETONE_OFF) || (value_long > SIDETONE_PADDLE_ONLY)){
+          invalid_data = 1; bad_fields |= BAD_ST;
+          web_add_bad_data(bad_data,F("Sidetone"),F("must be On, Off or Paddle Only"),got);
+        }
+      }
 
       // qd is the QRSS dit length in seconds; serial_qrss_mode() keeps it at
       // 0..100 (0 is accepted there too, so there is no lower bound here).
-      if (parameter == "qd"){ if (value_long > 100){ invalid_data = 1; } }
+      if (parameter == "qd"){
+        if ((value_long < 0) || (value_long > 100)){
+          invalid_data = 1; bad_fields |= BAD_QD;
+          web_add_bad_data_range(bad_data,F("QRSS dit length (seconds)"),0,100,got);
+        }
+      }
 
       // Weighting; serial_set_weighting() keeps it at 10..90.
       if (parameter == "wt"){
         if ((value_long < 10) || (value_long > 90)){
-          invalid_data = 1;
+          invalid_data = 1; bad_fields |= BAD_WT;
+          web_add_bad_data_range(bad_data,F("Weighting"),10,90,got);
         }
       }
 
@@ -944,17 +1056,28 @@ void web_print_page_keyer_settings_process(NETWORK_CLIENT_CLS client){
       // temp_wordspace -- the zero-wordspace state this check exists to prevent.
       // 255 rather than serial_change_wordspace()'s 100, so a configuration
       // already holding a value above 100 can still be re-saved through the form.
-      if (parameter == "ws"){ if ((value_long < 1) || (value_long > 255)){ invalid_data = 1; } }
+      if (parameter == "ws"){
+        if ((value_long < 1) || (value_long > 255)){
+          invalid_data = 1; bad_fields |= BAD_WS;
+          web_add_bad_data_range(bad_data,F("Wordspace"),1,255,got);
+        }
+      }
 
       // current_tx indexes ptt_lead_time[6] / ptt_tail_time[6] at current_tx-1,
       // so it has to stay within 1..6.
-      if (parameter == "tx"){ if ((value_long < 1) || (value_long > 6)){ invalid_data = 1; } }
+      if (parameter == "tx"){
+        if ((value_long < 1) || (value_long > 6)){
+          invalid_data = 1; bad_fields |= BAD_TX;
+          web_add_bad_data_range(bad_data,F("TX"),1,6,got);
+        }
+      }
 
       // Sidetone must stay within the configured limits (settings.h), the same
       // check serial_set_sidetone_freq() applies.
       if (parameter == "hz"){
         if ((value_long < sidetone_hz_limit_low) || (value_long > sidetone_hz_limit_high)){
-          invalid_data = 1;
+          invalid_data = 1; bad_fields |= BAD_HZ;
+          web_add_bad_data_range(bad_data,F("Sidetone frequency (hz)"),sidetone_hz_limit_low,sidetone_hz_limit_high,got);
         }
       }
     }
@@ -967,35 +1090,32 @@ void web_print_page_keyer_settings_process(NETWORK_CLIENT_CLS client){
     // ptt_lead_time[current_tx - 1] outside the array. Validate the staged
     // values as well, so a request that simply omits a field is rejected instead
     // of being saved.
-    if ((temp_keyer_mode < STRAIGHT) || (temp_keyer_mode > SINGLE_PADDLE)){ invalid_data = 1; }
+    //
+    // Every value that was present has already been range-checked above, before
+    // it could wrap, so a staged check that fails here for a field not yet
+    // reported means the field was missing from the request.
+    #define WEB_STAGED_CHECK(failed,bit,report) if (failed){ invalid_data = 1; if (!(bad_fields & (bit))){ bad_fields |= (bit); report; } }
+    WEB_STAGED_CHECK((temp_keyer_mode < STRAIGHT) || (temp_keyer_mode > SINGLE_PADDLE),BAD_MD,web_add_bad_data(bad_data,F("Keyer mode"),F("missing from the request"),NULL));
     #ifdef OPTION_NO_ULTIMATIC
-      if (temp_keyer_mode == ULTIMATIC){ invalid_data = 1; }
+      WEB_STAGED_CHECK(temp_keyer_mode == ULTIMATIC,BAD_MD,web_add_bad_data(bad_data,F("Keyer mode"),F("Ultimatic is not available in this build (OPTION_NO_ULTIMATIC)"),NULL));
     #endif //OPTION_NO_ULTIMATIC
-    if (temp_dit_buffer_off > 1){ invalid_data = 1; }
-    if (temp_dah_buffer_off > 1){ invalid_data = 1; }
-    if (temp_speed_mode > SPEED_QRSS){ invalid_data = 1; }
-    if ((temp_wpm < 1) || (temp_wpm > 999)){ invalid_data = 1; }
-    if (temp_qrss_dit_length > 100){ invalid_data = 1; }
-    if (temp_sidetone_mode > SIDETONE_PADDLE_ONLY){ invalid_data = 1; }
-    if ((temp_sidetone_hz < sidetone_hz_limit_low) || (temp_sidetone_hz > sidetone_hz_limit_high)){ invalid_data = 1; }
-    if ((temp_weight < 10) || (temp_weight > 90)){ invalid_data = 1; }
-    if ((temp_wordspace < 1) || (temp_wordspace > 255)){ invalid_data = 1; }
-    if ((temp_tx < 1) || (temp_tx > 6)){ invalid_data = 1; }
+    WEB_STAGED_CHECK(temp_dit_buffer_off > 1,BAD_DI,web_add_bad_data(bad_data,F("Dit Buffer"),F("missing from the request"),NULL));
+    WEB_STAGED_CHECK(temp_dah_buffer_off > 1,BAD_DA,web_add_bad_data(bad_data,F("Dah Buffer"),F("missing from the request"),NULL));
+    WEB_STAGED_CHECK(temp_speed_mode > SPEED_QRSS,BAD_SM,web_add_bad_data(bad_data,F("Speed mode"),F("missing from the request"),NULL));
+    WEB_STAGED_CHECK((temp_wpm < 1) || (temp_wpm > 999),BAD_WP,web_add_bad_data_range(bad_data,F("WPM"),1,999,NULL));
+    WEB_STAGED_CHECK(temp_qrss_dit_length > 100,BAD_QD,web_add_bad_data_range(bad_data,F("QRSS dit length (seconds)"),0,100,NULL));
+    WEB_STAGED_CHECK(temp_sidetone_mode > SIDETONE_PADDLE_ONLY,BAD_ST,web_add_bad_data(bad_data,F("Sidetone"),F("missing from the request"),NULL));
+    WEB_STAGED_CHECK((temp_sidetone_hz < sidetone_hz_limit_low) || (temp_sidetone_hz > sidetone_hz_limit_high),BAD_HZ,web_add_bad_data_range(bad_data,F("Sidetone frequency (hz)"),sidetone_hz_limit_low,sidetone_hz_limit_high,NULL));
+    WEB_STAGED_CHECK((temp_weight < 10) || (temp_weight > 90),BAD_WT,web_add_bad_data_range(bad_data,F("Weighting"),10,90,NULL));
+    WEB_STAGED_CHECK((temp_wordspace < 1) || (temp_wordspace > 255),BAD_WS,web_add_bad_data_range(bad_data,F("Wordspace"),1,255,NULL));
+    WEB_STAGED_CHECK((temp_tx < 1) || (temp_tx > 6),BAD_TX,web_add_bad_data_range(bad_data,F("TX"),1,6,NULL));
+    #undef WEB_STAGED_CHECK
 
 
 
     if (invalid_data){
 
-      web_print_header(client);
-  #if defined(FEATURE_ETHERNET)
-      web_print_meta_refresh(client,configuration.ip[0],configuration.ip[1],configuration.ip[2],configuration.ip[3],2);
-  #endif
-      web_client_println(client,F("\/KeyerSettings'\" />"));
-      web_print_style_sheet(client);
-      web_print_title(client);
-      web_client_println(client,F("<br>Bad data!<br>"));
-      web_print_home_link(client);
-      web_print_footer(client);
+      web_print_bad_data(client,bad_data,"/KeyerSettings","Keyer Settings");
 
     } else {
 
@@ -1483,18 +1603,25 @@ void web_print_page_link_settings_process(NETWORK_CLIENT_CLS client){
 
     // data validation
 
+    String bad_data;  // what was wrong, for the "Bad data!" page
+
     for (int x = 0;x < FEATURE_INTERNET_LINK_MAX_LINKS;x++){
       if (parsed_link_enabled[x]){
+        String link_name = F("Link ");
+        link_name += (x+1);
         for (int y = 0;y < 4;y++){
           if ((parsed_link_ip[y][x] < 0) || (parsed_link_ip[y][x] > 255)){
             invalid_data = 1;
+            web_add_bad_data(bad_data,link_name,F("each part of the IP address must be 0 to 255"),NULL);
           }
         }
         if ((parsed_link_ip[3][x] == 0) || (parsed_link_ip[3][x] == 255) || (parsed_link_ip[0][x] == 0) || (parsed_link_ip[0][x] == 255)){
           invalid_data = 1;
+          web_add_bad_data(bad_data,link_name,F("the IP address can't start or end with 0 or 255"),NULL);
         }
         if ((parsed_link_send_udp_port[x] < 1) || (parsed_link_send_udp_port[x] > 65535)){
           invalid_data = 1;
+          web_add_bad_data(bad_data,link_name,F("the UDP port must be 1 to 65535"),NULL);
         }
       }
     }
@@ -1502,16 +1629,7 @@ void web_print_page_link_settings_process(NETWORK_CLIENT_CLS client){
 
     if (invalid_data){
 
-      web_print_header(client);
-#if defined(FEATURE_ETHERNET)
-      web_print_meta_refresh(client,configuration.ip[0],configuration.ip[1],configuration.ip[2],configuration.ip[3],2);
-#endif
-      web_client_println(client,F("\/LinkSettings'\" />"));
-      web_print_style_sheet(client);
-      web_print_title(client);
-      web_client_println(client,F("<br>Bad data!<br>"));
-      web_print_home_link(client);
-      web_print_footer(client);
+      web_print_bad_data(client,bad_data,"/LinkSettings","Link Settings");
 
     } else {
 
@@ -1579,6 +1697,7 @@ void web_print_page_network_settings_process(NETWORK_CLIENT_CLS client){
 #endif
 
   uint8_t invalid_data = 0;
+  String bad_data;  // what was wrong, for the "Bad data!" page
 
   unsigned int ud = 0;
 
@@ -1590,6 +1709,10 @@ void web_print_page_network_settings_process(NETWORK_CLIENT_CLS client){
       if (parse_get_results[x].parameter == "wifi_ssid") {
         if (parse_get_results[x].value_string.length() >= sizeof(wifi_ssid_buffer)) {
           invalid_data = 1;
+          String problem = F("too long, the most is ");
+          problem += (int)(sizeof(wifi_ssid_buffer)-1);
+          problem += F(" characters");
+          web_add_bad_data(bad_data,F("WiFi SSID"),problem,NULL);
         } else {
           parse_get_results[x].value_string.toCharArray(
             wifi_ssid_buffer,
@@ -1601,6 +1724,10 @@ void web_print_page_network_settings_process(NETWORK_CLIENT_CLS client){
       if (parse_get_results[x].parameter == "wifi_pwd") {
         if (parse_get_results[x].value_string.length() >= sizeof(wifi_password_buffer)) {
           invalid_data = 1;
+          String problem = F("too long, the most is ");
+          problem += (int)(sizeof(wifi_password_buffer)-1);
+          problem += F(" characters");
+          web_add_bad_data(bad_data,F("WiFi password"),problem,NULL);  // never echo the password back
         } else {
           parse_get_results[x].value_string.toCharArray(
             wifi_password_buffer,
@@ -1633,18 +1760,22 @@ void web_print_page_network_settings_process(NETWORK_CLIENT_CLS client){
     // data validation
 #if defined(FEATURE_WIFI)
 #else
-    if ((ip0 == 0) || (ip3 == 255) || (ip3 == 0)) {invalid_data = 1;}
-    if (((ip0 & sn0) != (gw0 & sn0)) || ((ip1 & sn1) != (gw1 & sn1)) || ((ip2 & sn2) != (gw2 & sn2)) || ((ip3 & sn3) != (gw3 & sn3))) {invalid_data = 1;}
-    if ((sn0 == 0) || (sn1 > sn0) || (sn2 > sn1) || (sn3 > sn2) || (sn3 > 252)) {invalid_data = 1;}
+    if ((ip0 == 0) || (ip3 == 255) || (ip3 == 0)) {
+      invalid_data = 1;
+      web_add_bad_data(bad_data,F("IP address"),F("can't start with 0, or end with 0 or 255"),NULL);
+    }
+    if (((ip0 & sn0) != (gw0 & sn0)) || ((ip1 & sn1) != (gw1 & sn1)) || ((ip2 & sn2) != (gw2 & sn2)) || ((ip3 & sn3) != (gw3 & sn3))) {
+      invalid_data = 1;
+      web_add_bad_data(bad_data,F("Gateway"),F("not on the same subnet as the IP address"),NULL);
+    }
+    if ((sn0 == 0) || (sn1 > sn0) || (sn2 > sn1) || (sn3 > sn2) || (sn3 > 252)) {
+      invalid_data = 1;
+      web_add_bad_data(bad_data,F("Subnet mask"),F("not a valid mask (e.g. 255.255.255.0)"),NULL);
+    }
 #endif
     if (invalid_data){
 
-      web_print_header(client);
-      web_print_style_sheet(client);
-      web_print_title(client);
-      web_client_println(client,F("<br>Bad data!<br>"));
-      web_print_home_link(client);
-      web_print_footer(client);
+      web_print_bad_data(client,bad_data,"/NetworkSettings","Network Settings");
 
     } else {
 #if defined(FEATURE_ETHERNET)

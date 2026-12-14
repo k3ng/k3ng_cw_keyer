@@ -1948,6 +1948,16 @@ Recent Update History
         bounds). Follow-up: corrected a comment that said the form doesn't submit qd (it does).
         Compile-verified on Mega (web server, + internet link, + OPTION_NO_ULTIMATIC); the validation code
         was also run on a host against normal saves and bad requests. Not yet tested on hardware.
+    2026.12.14.0927
+      FEATURE_WEB_SERVER: the "Bad data!" page on Keyer Settings, Link Settings and Network Settings now
+        lists what was wrong, one line per field, e.g. "WPM: must be 1 to 999 (got "0")", "Sidetone
+        frequency (hz): must be 299 to 2001 (got "3000")", "TX: must be 1 to 6, but it is missing from
+        the request", "Gateway: not on the same subnet as the IP address". Submitted values are
+        HTML-escaped and shortened before they are shown, and the WiFi password is never echoed. The
+        error page no longer redirects back after 2 seconds, which was too quick to read it; it has a
+        "Back to ..." link instead (the browser's Back button keeps what was typed). Compile-verified on
+        Mega (web server, + internet link, + OPTION_NO_ULTIMATIC); the keyer settings handler was also
+        run on a host to check the messages. Not yet tested on hardware; FEATURE_WIFI (ESP32) not compiled.
 
   qwerty
 
@@ -1979,7 +1989,7 @@ If you offer a hardware kit using this software, show your appreciation by sendi
 */
 
 
-#define CODE_VERSION "2026.12.14.0914"
+#define CODE_VERSION "2026.12.14.0927"
 
 #define eeprom_magic_number 52               // you can change this number to have the unit re-initialize EEPROM
 
