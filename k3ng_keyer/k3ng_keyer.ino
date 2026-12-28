@@ -2487,6 +2487,9 @@ uint16_t memory_area_end = 0;
   byte lcd_scroll_flag = 0;
   byte lcd_paddle_echo = 1;
   byte lcd_send_echo = 1;
+  byte speed_display_defer = 0;         // when set, speed changes are drawn by service_speed_display() instead of immediately
+  byte speed_display_pending = 0;       // a deferred speed change is waiting to be drawn
+  byte speed_display_in_progress = 0;   // service_speed_display() is part way through drawing
 #endif //FEATURE_DISPLAY
 
 #ifdef DEBUG_VARIABLE_DUMP
@@ -4426,6 +4429,10 @@ void service_display() {
 
   static byte screen_refresh_status = SCREEN_REFRESH_IDLE;
 
+  if ((screen_refresh_status == SCREEN_REFRESH_IDLE) && (service_speed_display())){
+    return;
+  }
+
   if (screen_refresh_status == SCREEN_REFRESH_INIT){
     lcd.setCursor(0,0);
     y = 0;
@@ -4606,6 +4613,8 @@ void lcd_clear() {
 #ifdef FEATURE_DISPLAY
 void lcd_center_print_timed(String lcd_print_string, byte row_number, unsigned int duration)
 {
+  speed_display_in_progress = 0;        // this message replaces a speed display that is still being drawn
+
   #ifdef FEATURE_LCD_BACKLIGHT_AUTO_DIM
     lcd.backlight();
   #endif  //FEATURE_LCD_BACKLIGHT_AUTO_DIM
@@ -6236,8 +6245,14 @@ void check_rotary_encoder(){
   int step = chk_rotary_encoder();
 
   if (step != 0) {
+    #ifdef FEATURE_DISPLAY
+      speed_display_defer = 1;    // don't draw now, or we'd miss encoder steps while drawing; service_display() does it
+    #endif //FEATURE_DISPLAY
     if (keyer_machine_mode == KEYER_COMMAND_MODE) speed_change_command_mode(step);
     else speed_change(step);
+    #ifdef FEATURE_DISPLAY
+      speed_display_defer = 0;
+    #endif //FEATURE_DISPLAY
 
     #ifdef FEATURE_LCD_BACKLIGHT_AUTO_DIM
       last_active_time = millis();
@@ -8129,14 +8144,12 @@ void loop_element_lengths(float lengths, float additional_time_ms, int speed_wpm
 void speed_change(int change)
 {
   if (((configuration.wpm + change) > wpm_limit_low) && ((configuration.wpm + change) < wpm_limit_high)) {
-    speed_set(configuration.wpm + change);
+    speed_set(configuration.wpm + change);        // this also updates the display
+  } else {
+    #ifdef FEATURE_DISPLAY
+      lcd_center_print_timed_wpm();
+    #endif
   }
-
-
-
-  #ifdef FEATURE_DISPLAY
-    lcd_center_print_timed_wpm();
-  #endif
 }
 
 //-------------------------------------------------------------------------------------------------------
@@ -8150,7 +8163,11 @@ void speed_change_command_mode(int change)
 
 
   #ifdef FEATURE_DISPLAY
-    lcd_center_print_timed(String(configuration.wpm_command_mode) + " wpm", 0, default_display_msg_delay);
+    if (speed_display_defer){
+      speed_display_pending = 1;
+    } else {
+      lcd_center_print_timed(String(configuration.wpm_command_mode) + " wpm", 0, default_display_msg_delay);
+    }
   #endif
 }
 
@@ -8200,15 +8217,106 @@ void command_speed_set(int wpm_set) {
 //-------------------------------------------------------------------------------------------------------
 
 #ifdef FEATURE_DISPLAY
-  void lcd_center_print_timed_wpm(){
-
+  String speed_display_text(byte row_number){
 
     #if defined(OPTION_ADVANCED_SPEED_DISPLAY)
-      lcd_center_print_timed(String(configuration.wpm) + " wpm - " + (configuration.wpm*5) + " cpm", 0, default_display_msg_delay);
-      lcd_center_print_timed(String(1200/configuration.wpm) + ":" + (((1200/configuration.wpm)*configuration.dah_to_dit_ratio)/100) + "ms 1:" + (float(configuration.dah_to_dit_ratio)/100.00), 1, default_display_msg_delay);
+      if (row_number == 1){
+        return(String(1200/configuration.wpm) + ":" + (((1200/configuration.wpm)*configuration.dah_to_dit_ratio)/100) + "ms 1:" + (float(configuration.dah_to_dit_ratio)/100.00));
+      }
+      return(String(configuration.wpm) + " wpm - " + (configuration.wpm*5) + " cpm");
     #else
-      lcd_center_print_timed(String(configuration.wpm) + " wpm", 0, default_display_msg_delay);
+      return(String(configuration.wpm) + " wpm");
     #endif
+
+  }
+
+  //-------------------------------------------------------------------------------------------------------
+
+  void lcd_center_print_timed_wpm(){
+
+    if (speed_display_defer){
+      speed_display_pending = 1;
+      return;
+    }
+
+    lcd_center_print_timed(speed_display_text(0), 0, default_display_msg_delay);
+    #if defined(OPTION_ADVANCED_SPEED_DISPLAY)
+      lcd_center_print_timed(speed_display_text(1), 1, default_display_msg_delay);
+    #endif
+
+  }
+
+  //-------------------------------------------------------------------------------------------------------
+
+  byte service_speed_display(){
+
+    // Draws a deferred speed change one character per call, so that the caller gets back to polling the
+    // rotary encoder and paddles within a few mS.  Drawing it all at once takes a few hundred mS on an I2C
+    // LCD at 100 kHz, and encoder steps made during that time are lost.
+    // Returns 1 if it used the display, 0 if there was nothing to do.
+
+    static char row_text[2][LCD_COLUMNS+1];
+    static byte rows = 1;
+    static byte x = 0;
+    static byte y = 0;
+
+    if ((speed_display_in_progress) && (lcd_status != LCD_TIMED_MESSAGE)){   // something else has taken over the display
+      speed_display_in_progress = 0;
+    }
+
+    if (!speed_display_in_progress){
+      if (!speed_display_pending){
+        return 0;
+      }
+      speed_display_pending = 0;
+      rows = 1;
+      #if defined(OPTION_ADVANCED_SPEED_DISPLAY)
+        if (keyer_machine_mode != KEYER_COMMAND_MODE) {rows = 2;}
+      #endif
+      for (byte row = 0; row < rows; row++){
+        String text;
+        if (keyer_machine_mode == KEYER_COMMAND_MODE){
+          text = String(configuration.wpm_command_mode) + " wpm";
+        } else {
+          text = speed_display_text(row);
+        }
+        byte text_length = min((int)text.length(), (int)LCD_COLUMNS);
+        memset(row_text[row], ' ', LCD_COLUMNS);                  // spaces on both sides erase what was there before
+        memcpy(&row_text[row][(LCD_COLUMNS - text_length)/2], text.c_str(), text_length);
+      }
+      #ifdef FEATURE_LCD_BACKLIGHT_AUTO_DIM
+        lcd.backlight();
+      #endif  //FEATURE_LCD_BACKLIGHT_AUTO_DIM
+      if (lcd_status != LCD_TIMED_MESSAGE){
+        if (lcd_status != LCD_REVERT) {lcd_previous_status = lcd_status;}
+        lcd_status = LCD_TIMED_MESSAGE;
+        #ifndef FEATURE_OLED_SSD1306
+          lcd.noCursor();
+        #endif
+        lcd.clear();
+      }
+      lcd_timed_message_clear_time = millis() + default_display_msg_delay;
+      x = 0;
+      y = 0;
+      speed_display_in_progress = 1;
+      return 1;
+    }
+
+    #ifndef FEATURE_OLED_SSD1306
+      lcd.setCursor(x,y);
+    #else
+      lcd.setCursor(x*11,y*2);
+    #endif
+    lcd.print(row_text[y][x]);
+    x++;
+    if (x >= LCD_COLUMNS){
+      x = 0;
+      y++;
+      if (y >= rows){
+        speed_display_in_progress = 0;
+      }
+    }
+    return 1;
 
   }
 #endif
