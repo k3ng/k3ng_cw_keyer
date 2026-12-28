@@ -78,7 +78,7 @@ FEATURE_SIDETONE_SWITCH
 
 // rotary encoder pins and options - rotary encoder code from Jim Balls M0CKE
 #ifdef FEATURE_ROTARY_ENCODER
-  #define OPTION_ENCODER_HALF_STEP_MODE     // Half-step mode?
+  // #define OPTION_ENCODER_HALF_STEP_MODE  // half-step mode would give 2 WPM per click with this encoder
   #define rotary_pin1 7                      // CW Encoder Pin
   #define rotary_pin2 6                    // CCW Encoder Pin
   #define OPTION_ENCODER_ENABLE_PULLUPS     // define to enable weak pullups.
