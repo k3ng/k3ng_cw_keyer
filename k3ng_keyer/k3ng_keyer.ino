@@ -1958,6 +1958,15 @@ Recent Update History
         "Back to ..." link instead (the browser's Back button keeps what was typed). Compile-verified on
         Mega (web server, + internet link, + OPTION_NO_ULTIMATIC); the keyer settings handler was also
         run on a host to check the messages. Not yet tested on hardware; FEATURE_WIFI (ESP32) not compiled.
+    2026.12.30.1400
+      New hardware profile: HARDWARE_KZ4AP  https://github.com/PhysicsCowboy/kz4ap-k3ng-keyer  (GitHub PR #174,
+        contributed by Kenton KZ4AP). ATmega2560 board with a 20x4 I2C LCD, command button + six memory buttons,
+        rotary encoder, two TX key and two PTT lines, Winkey on the primary port and the CLI on Serial1, the CW
+        computer keyboard through a CH9329 on Serial3, and USB keyboard input through a MAX3421E. Files:
+        keyer_features_and_options_kz4ap.h, keyer_pin_settings_kz4ap.h, keyer_settings_kz4ap.h. As with any
+        FEATURE_USB_KEYBOARD build, uncomment the three note_usb_uncomment_lines includes; FEATURE_LCD_I2C_FDEBRABANDER
+        needs the GitHub fdebrabander library (the Library Manager "LiquidCrystal I2C" 1.1.2 doesn't compile).
+        Default build unchanged; profile compile-verified on Mega and tested by the contributor on his keyer.
 
   qwerty
 
@@ -1989,7 +1998,7 @@ If you offer a hardware kit using this software, show your appreciation by sendi
 */
 
 
-#define CODE_VERSION "2026.12.14.0927"
+#define CODE_VERSION "2026.12.30.1400"
 
 #define eeprom_magic_number 52               // you can change this number to have the unit re-initialize EEPROM
 
