@@ -2168,6 +2168,11 @@ Recent Update History
         Network Settings) now list each field that was wrong, with the allowed range and the submitted
         value (HTML-escaped; the WiFi password is never echoed), and link back to the form instead of
         redirecting after 2 seconds.
+    2026.12.30.1401-NG
+      Port of master 2026.12.30.1400: new hardware profile HARDWARE_KZ4AP (GitHub PR #174, contributed by Kenton
+        KZ4AP)  https://github.com/PhysicsCowboy/kz4ap-k3ng-keyer  Files: keyer_features_and_options_kz4ap.h,
+        keyer_pin_settings_kz4ap.h, keyer_settings_kz4ap.h. Uncomment the three note_usb_uncomment_lines includes
+        (FEATURE_USB_KEYBOARD), and use the GitHub fdebrabander LiquidCrystal_I2C library.
 
   qwerty
 
@@ -2199,7 +2204,7 @@ If you offer a hardware kit using this software, show your appreciation by sendi
 */
 
 
-#define CODE_VERSION "2026.12.14.0940-NG"
+#define CODE_VERSION "2026.12.30.1401-NG"
 
 #define eeprom_magic_number 60               // you can change this number to have the unit re-initialize EEPROM
 
@@ -2273,6 +2278,8 @@ If you offer a hardware kit using this software, show your appreciation by sendi
   #include "keyer_features_and_options_k5bcq.h"
 #elif defined(HARDWARE_MEGAKEYER)
   #include "keyer_features_and_options_megakeyer.h"
+#elif defined(HARDWARE_KZ4AP)
+  #include "keyer_features_and_options_kz4ap.h"
 #elif defined(HARDWARE_TEST_EVERYTHING)
   #include "keyer_features_and_options_test_everything.h"
 #elif defined(HARDWARE_YAACWK)
@@ -2350,6 +2357,9 @@ If you offer a hardware kit using this software, show your appreciation by sendi
 #elif defined(HARDWARE_MEGAKEYER)
   #include "keyer_pin_settings_megakeyer.h"
   #include "keyer_settings_megakeyer.h"
+#elif defined(HARDWARE_KZ4AP)
+  #include "keyer_pin_settings_kz4ap.h"
+  #include "keyer_settings_kz4ap.h"
 #elif defined(HARDWARE_TEST_EVERYTHING)
   #include "keyer_pin_settings_test_everything.h"
   #include "keyer_settings_test_everything.h"
