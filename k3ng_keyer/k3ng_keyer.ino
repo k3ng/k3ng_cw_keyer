@@ -1967,6 +1967,19 @@ Recent Update History
         FEATURE_USB_KEYBOARD build, uncomment the three note_usb_uncomment_lines includes; FEATURE_LCD_I2C_FDEBRABANDER
         needs the GitHub fdebrabander library (the Library Manager "LiquidCrystal I2C" 1.1.2 doesn't compile).
         Default build unchanged; profile compile-verified on Mega and tested by the contributor on his keyer.
+    2026.12.30.1420
+      FEATURE_ROTARY_ENCODER with a display: turning the encoder no longer blocks on the LCD after each speed step
+        (GitHub PR #175, contributed by Kenton KZ4AP). Encoder steps now only change the speed and mark the display
+        for an update; service_display() draws it one character per call (new service_speed_display()), so the
+        encoder and paddles keep being polled. Before, each step redrew the speed (twice) - about 320 mS on a 20x4
+        I2C LCD with OPTION_ADVANCED_SPEED_DISPLAY - so steps made meanwhile were lost (turning faster changed the
+        speed less) and turning while sending stretched elements. speed_change() now draws once. Speed changes from
+        buttons, the CLI etc. still draw immediately. NOTE: with OPTION_ENCODER_HALF_STEP_MODE on, an encoder that
+        makes a full quadrature cycle per detent now really gives 2 WPM per click (lost steps used to hide this);
+        turn half-step mode off if that's too much. Known limitation: in get_cw_input_from_user(),
+        serial_get_number_input(), ps2_keyboard_get_number_input() and cli_extended_commands(), an encoder speed
+        change is shown only after the prompt ends. Compile-verified on Mega (default unchanged; I2C and 4-bit LCD
+        with encoder; HARDWARE_KZ4AP); tested by the contributor in simulation and on his keyer.
 
   qwerty
 
@@ -1998,7 +2011,7 @@ If you offer a hardware kit using this software, show your appreciation by sendi
 */
 
 
-#define CODE_VERSION "2026.12.30.1400"
+#define CODE_VERSION "2026.12.30.1420"
 
 #define eeprom_magic_number 52               // you can change this number to have the unit re-initialize EEPROM
 
