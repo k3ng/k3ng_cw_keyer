@@ -27,6 +27,7 @@
 // #define HARDWARE_YAACWK   // http://i1cra.briata.org/yaacwk/  files: keyer_pin_settings_yaacwk.h, keyer_features_and_options_yaacwk.h, keyer_settings_yaacwk.h
 // #define HARDWARE_K5BCQ   // edit these files: keyer_pin_settings_k5bcq.h, keyer_features_and_options_k5bcq.h, keyer_settings_k5bcq.h 
 // #define HARDWARE_MEGAKEYER // https://github.com/w6ipa/megakeyer
+// #define HARDWARE_KZ4AP // https://github.com/PhysicsCowboy/kz4ap-k3ng-keyer  edit these files: keyer_features_and_options_kz4ap.h keyer_pin_settings_kz4ap.h keyer_settings_kz4ap.h
 // #define HARDWARE_OPENCWKEYER_MK2 // https://github.com/ok1cdj/OpenCWKeyerMK2  edit these files: keyer_features_and_options_opencwkeyer_mk2.h keyer_pin_settings_opencwkeyer_mk2.h keyer_settings_opencwkeyer_mk2.h
 // #define HARDWARE_IZ3GME // https://github.com/iz3gme/k3ng_cw_keyer  edit these files: keyer_features_and_options_iz3gme.h keyer_pin_settings_iz3gme.h keyer_settings_iz3gme.h
 // #define HARDWARE_YCCC_SO2R_MINI // edit these files: keyer_pin_settings_yccc_so2r_mini.h, keyer_settings_yccc_so2r_mini.h, keyer_features_and_options_yccc_so2r_mini.h
@@ -39,7 +40,7 @@
      defined(HARDWARE_FK_11) + defined(HARDWARE_MAPLE_MINI) + defined(HARDWARE_GENERIC_STM32F103C) + \
      defined(HARDWARE_MORTTY) + defined(HARDWARE_MORTTY_REGULAR) + defined(HARDWARE_MORTTY_REGULAR_WITH_POTENTIOMETER) + \
      defined(HARDWARE_MORTTY_SO2R) + defined(HARDWARE_MORTTY_PICO_OVER_USB) + defined(HARDWARE_MORTTY_SO2R_WITH_POTENTIOMETER) + \
-     defined(HARDWARE_YAACWK) + defined(HARDWARE_K5BCQ) + defined(HARDWARE_MEGAKEYER) + \
+     defined(HARDWARE_YAACWK) + defined(HARDWARE_K5BCQ) + defined(HARDWARE_MEGAKEYER) + defined(HARDWARE_KZ4AP) + \
      defined(HARDWARE_OPENCWKEYER_MK2) + defined(HARDWARE_IZ3GME) + defined(HARDWARE_YCCC_SO2R_MINI) + \
      defined(HARDWARE_TEST_EVERYTHING) + defined(HARDWARE_TEST)) > 1
   #error "More than one HARDWARE_* profile is active in keyer_hardware.h - only one may be defined at a time. Comment out all but one (the first one found wins silently otherwise, which is exactly the bug this check exists to catch)."

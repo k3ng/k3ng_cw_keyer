@@ -2063,6 +2063,8 @@ If you offer a hardware kit using this software, show your appreciation by sendi
   #include "keyer_features_and_options_k5bcq.h"
 #elif defined(HARDWARE_MEGAKEYER)
   #include "keyer_features_and_options_megakeyer.h"
+#elif defined(HARDWARE_KZ4AP)
+  #include "keyer_features_and_options_kz4ap.h"
 #elif defined(HARDWARE_TEST_EVERYTHING)
   #include "keyer_features_and_options_test_everything.h"
 #elif defined(HARDWARE_YAACWK)
@@ -2140,6 +2142,9 @@ If you offer a hardware kit using this software, show your appreciation by sendi
 #elif defined(HARDWARE_MEGAKEYER)
   #include "keyer_pin_settings_megakeyer.h"
   #include "keyer_settings_megakeyer.h"
+#elif defined(HARDWARE_KZ4AP)
+  #include "keyer_pin_settings_kz4ap.h"
+  #include "keyer_settings_kz4ap.h"
 #elif defined(HARDWARE_TEST_EVERYTHING)
   #include "keyer_pin_settings_test_everything.h"
   #include "keyer_settings_test_everything.h"
